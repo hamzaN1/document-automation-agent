@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block style %}
+  .top { display:grid; grid-template-columns: 1fr 360px; gap:16px; margin-bottom:16px; }
+  .stats { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+  .stat { padding:12px 16px; text-decoration:none; color:inherit; }
+  .stat b { font-size:24px; display:block; }
+  .stat.active { outline: 2px solid var(--brand); }
+  .upload { padding:14px 16px; display:grid; gap:10px; }
+  @media (max-width: 900px) { .top { grid-template-columns: 1fr; } }
+{% endblock %}
+{% block content %}
+{% set auto = counts.get('auto_approved', 0) %}
+{% set done = auto + counts.get('approved', 0) + counts.get('needs_review', 0) + counts.get('rejected', 0) %}
+<div class="top">
+  <div class="stats">
+    <a class="panel stat {{ 'active' if status == 'needs_review' }}" href="/ui?status=needs_review"><b style="color:var(--warn)">{{ counts.get('needs_review', 0) }}</b><span class="muted">Needs review</span></a>
+    <a class="panel stat {{ 'active' if status == 'auto_approved' }}" href="/ui?status=auto_approved"><b style="color:var(--ok)">{{ auto }}</b><span class="muted">Auto-approved</span></a>
+    <a class="panel stat {{ 'active' if status == 'approved' }}" href="/ui?status=approved"><b>{{ counts.get('approved', 0) }}</b><span class="muted">Approved by staff</span></a>
+    <div class="panel stat"><b>{{ ((100 * auto / done) | round | int) if done else 0 }}%</b><span class="muted">Straight-through rate</span></div>
+  </div>
+  <form class="panel upload" method="post" action="/ui/upload" enctype="multipart/form-data">
+    <b>Upload invoices or receipts</b>
+    <input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff">
+    <div><button class="primary">Process</button> <span class="muted">PDF or photo, up to 15 MB</span></div>
+  </form>
+</div>
+
+<div class="panel">
+  {% if docs %}
+  <table>
+    <tr><th>#</th><th>Document</th><th>Supplier</th><th>Invoice no.</th><th>Date</th><th class="num">Total</th><th>Status</th><th>Checks</th></tr>
+    {% for d in docs %}{% set data = d.data %}
+    <tr>
+      <td class="muted">{{ d.id }}</td>
+      <td><a class="row" href="/ui/documents/{{ d.id }}">{{ d.filename }}</a>
+        {% if d.text_source == 'ocr' or d.input_mode == 'vision' %}<span class="muted" title="scanned / photo">📷</span>{% endif %}</td>
+      <td>{{ data.supplier_name if data and data.supplier_name else '' }}</td>
+      <td>{{ data.invoice_number if data and data.invoice_number else '' }}</td>
+      <td class="muted">{{ data.invoice_date if data and data.invoice_date else '' }}</td>
+      <td class="num">{% if data and data.total is not none %}{{ data.currency or '' }} {{ '{:,.2f}'.format(data.total) }}{% endif %}</td>
+      <td><span class="pill {{ d.status }}">{{ d.status.replace('_', ' ') }}</span>
+        {% if d.attempts > 1 %}<span class="muted" title="self-corrected">↻</span>{% endif %}</td>
+      <td class="muted">{% set n = d.issues | length %}{{ n ~ ' issue' ~ ('s' if n != 1 else '') if n else ('✓' if d.status in ['auto_approved', 'approved'] else '') }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted" style="padding:28px; text-align:center">No documents yet. Upload a PDF or photo of an invoice (try the files in <code>samples/</code>).</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.filename }}{% endblock %}
+{% block style %}
+  .layout { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap:16px; align-items:start; }
+  .pages { padding:12px; position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; }
+  .pages img { width:100%; border:1px solid var(--line); border-radius:6px; margin-bottom:10px; }
+  .side { display:grid; gap:12px; }
+  .box { padding:14px 16px; }
+  .box h3 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:8px 12px; }
+  .grid label { font-size:12px; color:var(--muted); display:block; }
+  .issue { padding:7px 10px; border-radius:7px; margin-bottom:6px; font-size:13px; }
+  .issue.error { background:var(--bad-soft); color:var(--bad); }
+  .issue.warning { background:var(--warn-soft); color:var(--warn); }
+  .items input { padding:4px 6px; }
+  .items td, .items th { padding:4px; border:0; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); }
+  .actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .pages { position:static; max-height:none; } }
+{% endblock %}
+{% block content %}
+<h1>{{ doc.filename }} <span class="pill {{ doc.status }}">{{ doc.status.replace('_', ' ') }}</span></h1>
+<div class="layout">
+  <div class="panel pages">
+    {% for n in range(1, doc.pages + 1) %}<img src="/ui/documents/{{ doc.id }}/pages/{{ n }}.png" alt="page {{ n }}">{% endfor %}
+    {% if not doc.pages %}<p class="muted">{{ 'Processing…' if refresh else 'No preview available.' }}</p>{% endif %}
+  </div>
+
+  <form class="side" method="post" action="/ui/documents/{{ doc.id }}/approve">
+    {% if error %}<div class="issue error">{{ error }}</div>{% endif %}
+    {% if doc.error %}<div class="issue error">Processing failed: {{ doc.error }}</div>{% endif %}
+
+    {% if doc.issues %}
+    <div class="panel box">
+      <h3>{{ 'Why this needs review' if doc.status == 'needs_review' else 'Checks' }}</h3>
+      {% for i in doc.issues %}<div class="issue {{ i.severity }}">{{ i.message }}</div>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="panel box">
+      <h3>Extracted data</h3>
+      <div class="grid">
+        {% for f in fields %}
+        <div>
+          <label for="{{ f }}">{{ f.replace('_', ' ') }}</label>
+          {% set v = data[f] %}
+          {% if f == 'document_type' %}
+            <select id="{{ f }}" name="{{ f }}" {{ 'disabled' if not editable }}>
+              {% for t in ['invoice', 'receipt', 'credit_note', 'other'] %}<option {{ 'selected' if v == t }}>{{ t }}</option>{% endfor %}
+            </select>
+          {% else %}
+            <input id="{{ f }}" name="{{ f }}" value="{{ '' if v is none else v }}" class="{{ 'flag' if f in issue_fields }}" {{ 'readonly' if not editable }}>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel box">
+      <h3>Line items</h3>
+      <table class="items">
+        <tr><th>Description</th><th style="width:70px">Qty</th><th style="width:100px">Unit price</th><th style="width:100px">Amount</th></tr>
+        {% set rows = data.line_items | list %}
+        {% for n in range(rows | length + (2 if editable else 0)) %}{% set it = rows[n] if n < rows | length else none %}
+        <tr>
+          <td><input name="items-{{ n }}-description" value="{{ it.description if it else '' }}" class="{{ 'flag' if ('line_items' in issue_fields) and it }}" {{ 'readonly' if not editable }}></td>
+          <td><input name="items-{{ n }}-quantity" value="{{ '%g' % it.quantity if it else '' }}" {{ 'readonly' if not editable }}></td>
+          <td><input name="items-{{ n }}-unit_price" value="{{ '%.2f' % it.unit_price if it else '' }}" {{ 'readonly' if not editable }}></td>
+          <td><input name="items-{{ n }}-amount" value="{{ '%.2f' % it.amount if it else '' }}" {{ 'readonly' if not editable }}></td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    {% if editable %}
+    <div class="actions">
+      <button class="primary">Approve{{ ' with my corrections' if doc.status == 'needs_review' }}</button>
+      <button class="danger" formaction="/ui/documents/{{ doc.id }}/reject" name="reason" value="Rejected in review">Reject</button>
+      <button formaction="/ui/documents/{{ doc.id }}/reprocess">Re-run extraction</button>
+    </div>
+    {% endif %}
+
+    {% if doc.corrections %}
+    <div class="panel box">
+      <h3>Reviewer corrections</h3>
+      {% for c in doc.corrections %}<div><b>{{ c.field }}</b>: <span class="muted">{{ c.before }}</span> → {{ c.after }}</div>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="panel box meta">
+      <span>Extractor: {{ doc.extractor or '—' }}</span>
+      <span>Input: {{ doc.input_mode or '—' }} ({{ doc.text_source or '—' }})</span>
+      <span>Attempts: {{ doc.attempts }}{{ ' (self-corrected)' if doc.attempts > 1 }}</span>
+      <span>Tokens: {{ doc.prompt_tokens }} in / {{ doc.completion_tokens }} out</span>
+      <span>Time: {{ doc.processing_ms or '—' }} ms</span>
+      <span>Export: {{ 'done' if doc.exported else (doc.export_error or 'pending approval') }}</span>
+    </div>
+  </form>
+</div>
+{% endblock %}

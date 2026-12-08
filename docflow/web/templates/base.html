@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if refresh %}<meta http-equiv="refresh" content="2">{% endif %}
+  <title>{% block title %}Queue{% endblock %} · DocFlow</title>
+  <style>
+    :root { --bg:#f5f6f8; --panel:#fff; --ink:#191c21; --muted:#68707d; --line:#e2e5ea;
+            --brand:#3b5bdb; --ok:#1c7c54; --ok-soft:#e3f4ec; --warn:#a35a00; --warn-soft:#fdf1e0;
+            --bad:#b42318; --bad-soft:#fdeceb; --info-soft:#e8edfc; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--panel); border-bottom:1px solid var(--line); }
+    .bar { max-width:1280px; margin:0 auto; padding:14px 24px; display:flex; gap:20px; align-items:center; }
+    .logo { font-weight:700; letter-spacing:-.01em; }
+    .logo span { color:var(--brand); }
+    .bar a { color:var(--muted); text-decoration:none; }
+    main { max-width:1280px; margin:24px auto; padding:0 24px; }
+    h1 { font-size:20px; margin:0 0 16px; }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+    tr:last-child td { border-bottom:0; }
+    .num { text-align:right; font-variant-numeric:tabular-nums; }
+    .muted { color:var(--muted); }
+    .pill { display:inline-block; padding:1px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+    .pill.auto_approved, .pill.approved { background:var(--ok-soft); color:var(--ok); }
+    .pill.needs_review { background:var(--warn-soft); color:var(--warn); }
+    .pill.failed, .pill.rejected { background:var(--bad-soft); color:var(--bad); }
+    .pill.queued, .pill.processing { background:var(--info-soft); color:var(--brand); }
+    button, .btn { font:inherit; border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:7px 14px; cursor:pointer; color:var(--ink); text-decoration:none; display:inline-block; }
+    button.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+    button.danger { color:var(--bad); }
+    input, select { font:inherit; border:1px solid var(--line); border-radius:7px; padding:6px 8px; width:100%; background:#fff; }
+    input.flag { border-color:#f0a35e; background:#fff8ef; }
+    a.row { color:inherit; font-weight:600; text-decoration:none; }
+    {% block style %}{% endblock %}
+  </style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo">Doc<span>Flow</span></div>
+  <a href="/ui">Queue</a>
+  <a href="/docs">API</a>
+</div></header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>
