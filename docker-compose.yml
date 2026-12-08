@@ -1,0 +1,13 @@
+services:
+  docflow:
+    build: .
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/app/data
+      - ./config:/app/config:ro # edit the vendor master without rebuilding
+    restart: unless-stopped
+
+volumes:
+  data:
