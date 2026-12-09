@@ -9,9 +9,15 @@ Built around one idea: **an extraction is only as useful as your ability to know
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 <p align="center">
-  <img src="docs/review.png" width="820" alt="Review screen: page preview, extracted fields and the reason the document was held">
-  <br><sub>Review screen. The vendor-master check caught a supplier name that the rule-based extractor merged with the column next to it.</sub>
+  <img src="docs/review-wrong-total.png" width="860" alt="Review screen: the receipt next to every check, with the failed total highlighted">
+  <br><sub>A receipt printed with the wrong total. Every check is listed with its arithmetic, so the reviewer can see what passed as well as what failed.</sub>
 </p>
+
+| Invoice queue | Auto-approved receipt |
+|---|---|
+| <img src="docs/queue.png" alt="Queue with status bar, filters and reasons each document was held"> | <img src="docs/auto-approved.png" alt="A receipt that passed all checks"> |
+
+<sub>Screenshots show real output from the rule-based baseline extractor on the synthetic dataset.</sub>
 
 ## How it works
 

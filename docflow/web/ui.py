@@ -27,10 +27,20 @@ from ..models import Document, Status
 from ..pipeline import InvalidTransition
 from ..schemas import HEADER_FIELDS, InvoiceData
 from .api import submit_files
+from .checks import reconcile
 
 security = HTTPBasic()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 PENDING = {Status.QUEUED, Status.PROCESSING}
+STATUS_LABELS = {
+    Status.QUEUED: "Queued",
+    Status.PROCESSING: "Reading",
+    Status.AUTO_APPROVED: "Auto-approved",
+    Status.NEEDS_REVIEW: "Needs review",
+    Status.APPROVED: "Approved",
+    Status.REJECTED: "Rejected",
+    Status.FAILED: "Couldn't read",
+}
 
 
 def require_user(request: Request, creds: Annotated[HTTPBasicCredentials, Depends(security)]):
@@ -68,7 +78,8 @@ def queue(request: Request, status: str | None = None):
     refresh = any(d.status in PENDING for d in docs)
     return templates.TemplateResponse(
         request, "queue.html",
-        {"docs": docs, "counts": counts, "status": status, "refresh": refresh, "Status": Status},
+        {"docs": docs, "counts": counts, "status": status, "refresh": refresh,
+         "labels": STATUS_LABELS, "total": sum(counts.values())},
     )  # fmt: skip
 
 
@@ -87,10 +98,12 @@ def review(request: Request, doc_id: int, error: str | None = None):
     doc = _doc(request, doc_id)
     data = doc.data or InvoiceData.empty(document_type="invoice")
     issue_fields = {i["field"].split(".")[0] for i in doc.issues}
+    checks = reconcile(data, doc.issues, _c(request).pipeline.reference) if doc.data else []
     return templates.TemplateResponse(
         request, "review.html",
         {"doc": doc, "data": data, "fields": HEADER_FIELDS, "issue_fields": issue_fields,
-         "error": error, "editable": doc.status in (Status.NEEDS_REVIEW, Status.FAILED),
+         "checks": checks, "labels": STATUS_LABELS, "error": error,
+         "editable": doc.status in (Status.NEEDS_REVIEW, Status.FAILED),
          "refresh": doc.status in PENDING},
     )  # fmt: skip
 

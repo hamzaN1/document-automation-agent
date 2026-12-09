@@ -1,51 +1,124 @@
 {% extends "base.html" %}
 {% block style %}
-  .top { display:grid; grid-template-columns: 1fr 360px; gap:16px; margin-bottom:16px; }
-  .stats { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
-  .stat { padding:12px 16px; text-decoration:none; color:inherit; }
-  .stat b { font-size:24px; display:block; }
-  .stat.active { outline: 2px solid var(--brand); }
-  .upload { padding:14px 16px; display:grid; gap:10px; }
-  @media (max-width: 900px) { .top { grid-template-columns: 1fr; } }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+  .summary { margin: 6px 0 0; color: var(--ink-soft); max-width: 70ch; }
+  .summary b { color: var(--ink); font-weight: 600; }
+
+  .flow { margin: 0 0 22px; }
+  .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--rule); }
+  .bar span { display: block; height: 100%; }
+  .bar .auto_approved { background: var(--pass); }
+  .bar .approved { background: #79b493; }
+  .bar .needs_review { background: #e0a34f; }
+  .bar .rejected, .bar .failed { background: #d9776d; }
+  .bar .queued, .bar .processing { background: #8fa1d4; }
+
+  .tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+  .tabs a { text-decoration: none; padding: 7px 12px; border-radius: 7px; font-size: 14px; color: var(--ink-soft); display: inline-flex; gap: 7px; align-items: center; }
+  .tabs a:hover { color: var(--ink); }
+  .tabs a[aria-current=page] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--rule); }
+  .tabs .n { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-weight: 400; }
+  .tabs .key { width: 8px; height: 8px; border-radius: 2px; }
+
+  .drop { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 14px; border: 1.5px dashed #b6bfcc;
+          border-radius: 10px; background: rgba(255,255,255,.55); }
+  .drop.over { border-color: var(--ballpoint); background: var(--ballpoint-tint); }
+  .drop p { margin: 0; flex: 1; color: var(--ink-soft); }
+  .drop p b { color: var(--ink); font-weight: 600; }
+  .drop input[type=file] { display: none; }
+
+  .sheet { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 13px; font-weight: 600; color: var(--ink-soft); padding: 11px 16px; border-bottom: 1px solid var(--rule); background: #f7f8fa; }
+  td { padding: 12px 16px; border-bottom: 1px solid #eceff3; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f7f9fc; }
+  td.amount, th.amount { text-align: right; }
+  td.amount { font-weight: 600; }
+  td .sub { display: block; font-size: 13px; color: var(--ink-soft); }
+  td.file a { text-decoration: none; font-weight: 600; }
+  td.file a:hover { text-decoration: underline; }
+  .reason { font-size: 13px; color: var(--hold); display: block; max-width: 34ch; }
+  .reason.failed, .reason.rejected { color: var(--fail); }
+  .empty { padding: 56px 24px; text-align: center; color: var(--ink-soft); }
+  .empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  @media (max-width: 860px) { .hide-sm { display: none; } .head { flex-direction: column; align-items: flex-start; } }
 {% endblock %}
 {% block content %}
+{% set waiting = counts.get('needs_review', 0) + counts.get('failed', 0) %}
 {% set auto = counts.get('auto_approved', 0) %}
-{% set done = auto + counts.get('approved', 0) + counts.get('needs_review', 0) + counts.get('rejected', 0) %}
-<div class="top">
-  <div class="stats">
-    <a class="panel stat {{ 'active' if status == 'needs_review' }}" href="/ui?status=needs_review"><b style="color:var(--warn)">{{ counts.get('needs_review', 0) }}</b><span class="muted">Needs review</span></a>
-    <a class="panel stat {{ 'active' if status == 'auto_approved' }}" href="/ui?status=auto_approved"><b style="color:var(--ok)">{{ auto }}</b><span class="muted">Auto-approved</span></a>
-    <a class="panel stat {{ 'active' if status == 'approved' }}" href="/ui?status=approved"><b>{{ counts.get('approved', 0) }}</b><span class="muted">Approved by staff</span></a>
-    <div class="panel stat"><b>{{ ((100 * auto / done) | round | int) if done else 0 }}%</b><span class="muted">Straight-through rate</span></div>
+{% set decided = auto + counts.get('approved', 0) + counts.get('needs_review', 0) + counts.get('rejected', 0) + counts.get('failed', 0) %}
+<div class="head">
+  <div>
+    <h1>Invoices</h1>
+    <p class="summary">
+      {% if total %}
+        {% if waiting %}<b>{{ waiting }} waiting for you.</b>{% else %}<b>Nothing waiting for you.</b>{% endif %}
+        {% if decided %}{{ (100 * auto / decided) | round | int }}% of processed documents went straight through without anyone touching them.{% endif %}
+      {% else %}
+        Upload invoices and receipts. Anything that passes every check is approved and exported on its own; the rest wait here for you.
+      {% endif %}
+    </p>
   </div>
-  <form class="panel upload" method="post" action="/ui/upload" enctype="multipart/form-data">
-    <b>Upload invoices or receipts</b>
-    <input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff">
-    <div><button class="primary">Process</button> <span class="muted">PDF or photo, up to 15 MB</span></div>
-  </form>
 </div>
 
-<div class="panel">
+{% if total %}
+<div class="flow">
+  <div class="bar" role="img" aria-label="Share of documents by status">
+    {% for key in ['auto_approved', 'approved', 'needs_review', 'failed', 'rejected', 'processing', 'queued'] %}
+      {% if counts.get(key) %}<span class="{{ key }}" style="width: {{ 100 * counts[key] / total }}%" title="{{ labels[key] }}: {{ counts[key] }}"></span>{% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<form class="drop" method="post" action="/ui/upload" enctype="multipart/form-data">
+  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 18V5M9 10l5-5 5 5M5 18v4a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-4" fill="none" stroke="#5b6576" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <p><b>Drop invoices or receipts here</b>, PDFs or photos up to 15 MB each.</p>
+  <label class="button" for="files">Choose files</label>
+  <input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff">
+</form>
+
+<nav class="tabs" aria-label="Filter by status">
+  <a href="/ui" {% if not status %}aria-current="page"{% endif %}>All <span class="n">{{ total }}</span></a>
+  {% for key, color in [('needs_review', '#e0a34f'), ('auto_approved', '#23774a'), ('approved', '#79b493'), ('rejected', '#d9776d'), ('failed', '#d9776d')] %}
+    {% if counts.get(key) or status == key %}
+    <a href="/ui?status={{ key }}" {% if status == key %}aria-current="page"{% endif %}><span class="key" style="background: {{ color }}"></span>{{ labels[key] }} <span class="n">{{ counts.get(key, 0) }}</span></a>
+    {% endif %}
+  {% endfor %}
+</nav>
+
+<div class="sheet" style="margin-top: 10px">
   {% if docs %}
   <table>
-    <tr><th>#</th><th>Document</th><th>Supplier</th><th>Invoice no.</th><th>Date</th><th class="num">Total</th><th>Status</th><th>Checks</th></tr>
+    <thead><tr><th>Supplier</th><th class="hide-sm">Invoice</th><th class="hide-sm">Issued</th><th class="amount">Total</th><th>Status</th><th class="hide-sm">File</th></tr></thead>
+    <tbody>
     {% for d in docs %}{% set data = d.data %}
-    <tr>
-      <td class="muted">{{ d.id }}</td>
-      <td><a class="row" href="/ui/documents/{{ d.id }}">{{ d.filename }}</a>
-        {% if d.text_source == 'ocr' or d.input_mode == 'vision' %}<span class="muted" title="scanned / photo">📷</span>{% endif %}</td>
-      <td>{{ data.supplier_name if data and data.supplier_name else '' }}</td>
-      <td>{{ data.invoice_number if data and data.invoice_number else '' }}</td>
-      <td class="muted">{{ data.invoice_date if data and data.invoice_date else '' }}</td>
-      <td class="num">{% if data and data.total is not none %}{{ data.currency or '' }} {{ '{:,.2f}'.format(data.total) }}{% endif %}</td>
-      <td><span class="pill {{ d.status }}">{{ d.status.replace('_', ' ') }}</span>
-        {% if d.attempts > 1 %}<span class="muted" title="self-corrected">↻</span>{% endif %}</td>
-      <td class="muted">{% set n = d.issues | length %}{{ n ~ ' issue' ~ ('s' if n != 1 else '') if n else ('✓' if d.status in ['auto_approved', 'approved'] else '') }}</td>
-    </tr>
+      <tr onclick="location.href='/ui/documents/{{ d.id }}'">
+        <td>{% if data and data.supplier_name %}{{ data.supplier_name }}{% else %}<span class="muted">Not read yet</span>{% endif %}
+          {% if data and data.supplier_trn %}<span class="sub fig">TRN {{ data.supplier_trn }}</span>{% endif %}</td>
+        <td class="hide-sm fig">{{ data.invoice_number if data and data.invoice_number else '' }}</td>
+        <td class="hide-sm fig">{{ data.invoice_date if data and data.invoice_date else '' }}</td>
+        <td class="amount">{% if data and data.total is not none %}{{ '{:,.2f}'.format(data.total) }}<span class="sub">{{ data.currency or '' }}</span>{% endif %}</td>
+        <td><span class="status {{ d.status }}">{{ labels[d.status] }}</span>
+          {% if d.issues and d.status in ['needs_review', 'failed'] %}<span class="reason">{{ d.issues[0].message }}{% if d.issues | length > 1 %} (+{{ d.issues | length - 1 }} more){% endif %}</span>
+          {% elif d.error %}<span class="reason failed">{{ d.error }}</span>{% endif %}</td>
+        <td class="hide-sm file"><a href="/ui/documents/{{ d.id }}">{{ d.filename }}</a>
+          <span class="sub">{{ 'Photo or scan' if d.text_source != 'pdf_text' else 'Digital PDF' }}{% if d.attempts > 1 %}, read twice{% endif %}</span></td>
+      </tr>
     {% endfor %}
+    </tbody>
   </table>
   {% else %}
-  <p class="muted" style="padding:28px; text-align:center">No documents yet. Upload a PDF or photo of an invoice (try the files in <code>samples/</code>).</p>
+  <div class="empty"><b>{{ 'No documents with this status.' if status else 'No documents yet.' }}</b>{{ '' if status else 'Drop a PDF or photo above, or try the files in the samples folder.' }}</div>
   {% endif %}
 </div>
+<script>
+  const drop = document.querySelector('.drop'), input = document.getElementById('files');
+  input.addEventListener('change', () => input.files.length && drop.submit());
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; drop.submit(); });
+</script>
 {% endblock %}

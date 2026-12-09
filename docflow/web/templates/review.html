@@ -1,99 +1,150 @@
 {% extends "base.html" %}
-{% block title %}{{ doc.filename }}{% endblock %}
+{% block title %}{{ (data.supplier_name or doc.filename) }}{% endblock %}
 {% block style %}
-  .layout { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap:16px; align-items:start; }
-  .pages { padding:12px; position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; }
-  .pages img { width:100%; border:1px solid var(--line); border-radius:6px; margin-bottom:10px; }
-  .side { display:grid; gap:12px; }
-  .box { padding:14px 16px; }
-  .box h3 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:8px 12px; }
-  .grid label { font-size:12px; color:var(--muted); display:block; }
-  .issue { padding:7px 10px; border-radius:7px; margin-bottom:6px; font-size:13px; }
-  .issue.error { background:var(--bad-soft); color:var(--bad); }
-  .issue.warning { background:var(--warn-soft); color:var(--warn); }
-  .items input { padding:4px 6px; }
-  .items td, .items th { padding:4px; border:0; }
-  .meta { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); }
-  .actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .pages { position:static; max-height:none; } }
+  main { padding-top: 18px; }
+  .crumbs { font-size: 14px; margin-bottom: 14px; }
+  .crumbs a { color: var(--ink-soft); text-decoration: none; }
+  .crumbs a:hover { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+
+  .viewer { position: sticky; top: 16px; background: #dfe3e9; border-radius: 10px; padding: 18px; max-height: calc(100vh - 32px); overflow: auto; }
+  .viewer img { display: block; width: 100%; background: #fff; box-shadow: 0 1px 2px rgba(27,34,48,.18), 0 6px 18px rgba(27,34,48,.10); }
+  .viewer img + img { margin-top: 14px; }
+  .viewer .file { font-size: 13px; color: var(--ink-soft); margin-top: 10px; }
+
+  .title { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+  .title h1 { font-size: 22px; }
+  .title .meta { margin-top: 2px; font-size: 14px; color: var(--ink-soft); }
+  .title .total { text-align: right; }
+  .title .total b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .alert { border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; background: var(--fail-tint); color: var(--fail); }
+
+  .recon { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; margin-bottom: 18px; }
+  .recon h2, .block h2 { font-size: 15px; font-weight: 600; margin: 0; padding: 13px 18px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; }
+  .recon h2 span { font-weight: 400; color: var(--ink-soft); font-size: 14px; }
+  .check { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 9px 18px; font-size: 14px; }
+  .check + .check { border-top: 1px solid #eef1f4; }
+  .check .icon { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; }
+  .check.pass .icon { background: var(--pass-tint); color: var(--pass); }
+  .check.fail .icon { background: var(--fail); color: #fff; }
+  .check.warn .icon { background: var(--hold-tint); color: var(--hold); }
+  .check.skip .icon { background: #eef1f4; color: #8a93a2; }
+  .check .label { font-weight: 500; }
+  .check.fail .label { color: var(--fail); font-weight: 600; }
+  .check.warn .label { color: var(--hold); font-weight: 600; }
+  .check .detail { display: block; color: var(--ink-soft); }
+  .check.skip .label { color: var(--ink-soft); }
+
+  .block { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; margin-bottom: 18px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 16px 18px; }
+  .fields label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); font-weight: 500; }
+  .fields .wide { grid-column: span 2; }
+  .items { width: 100%; border-collapse: collapse; }
+  .items th { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); text-align: left; padding: 10px 6px 4px; }
+  .items th:first-child, .items td:first-child { padding-left: 18px; }
+  .items th:last-child, .items td:last-child { padding-right: 18px; }
+  .items td { padding: 3px 6px; }
+  .items input.r { font-variant-numeric: tabular-nums; }
+  .items .r { text-align: right; }
+  .items tfoot td { padding: 10px 6px 14px; font-size: 14px; color: var(--ink-soft); }
+
+  .actions { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 14px 0; background: linear-gradient(transparent, var(--desk) 30%); }
+  .actions .hint { font-size: 13px; color: var(--ink-soft); margin-left: auto; text-align: right; }
+  .corrections { padding: 12px 18px; font-size: 14px; }
+  .corrections del { color: var(--ink-soft); }
+  .facts { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 13px; color: var(--ink-soft); padding: 2px 2px 0; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .viewer { position: static; max-height: 70vh; } }
 {% endblock %}
 {% block content %}
-<h1>{{ doc.filename }} <span class="pill {{ doc.status }}">{{ doc.status.replace('_', ' ') }}</span></h1>
+<div class="crumbs"><a href="/ui">Invoices</a> / {{ doc.filename }}</div>
 <div class="layout">
-  <div class="panel pages">
-    {% for n in range(1, doc.pages + 1) %}<img src="/ui/documents/{{ doc.id }}/pages/{{ n }}.png" alt="page {{ n }}">{% endfor %}
-    {% if not doc.pages %}<p class="muted">{{ 'Processing…' if refresh else 'No preview available.' }}</p>{% endif %}
-  </div>
+  <section class="viewer" aria-label="Original document">
+    {% for n in range(1, doc.pages + 1) %}<img src="/ui/documents/{{ doc.id }}/pages/{{ n }}.png" alt="Page {{ n }} of {{ doc.filename }}">{% endfor %}
+    {% if not doc.pages %}<p class="muted">{{ 'Reading the document…' if refresh else 'No preview available.' }}</p>{% endif %}
+  </section>
 
-  <form class="side" method="post" action="/ui/documents/{{ doc.id }}/approve">
-    {% if error %}<div class="issue error">{{ error }}</div>{% endif %}
-    {% if doc.error %}<div class="issue error">Processing failed: {{ doc.error }}</div>{% endif %}
-
-    {% if doc.issues %}
-    <div class="panel box">
-      <h3>{{ 'Why this needs review' if doc.status == 'needs_review' else 'Checks' }}</h3>
-      {% for i in doc.issues %}<div class="issue {{ i.severity }}">{{ i.message }}</div>{% endfor %}
+  <form method="post" action="/ui/documents/{{ doc.id }}/approve">
+    <div class="title">
+      <div>
+        <h1>{{ data.supplier_name or 'Unknown supplier' }}</h1>
+        <div class="meta">{{ data.document_type | capitalize }}{% if data.invoice_number %} {{ data.invoice_number }}{% endif %}{% if data.invoice_date %}, issued {{ data.invoice_date }}{% endif %}</div>
+        <div style="margin-top: 8px"><span class="status {{ doc.status }}">{{ labels[doc.status] }}</span></div>
+      </div>
+      {% if data.total is not none %}<div class="total"><span class="muted">{{ data.currency or '' }}</span><b>{{ '{:,.2f}'.format(data.total) }}</b></div>{% endif %}
     </div>
+
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    {% if doc.error %}<div class="alert">This file couldn't be read: {{ doc.error }}. Enter the details by hand or re-run extraction.</div>{% endif %}
+
+    {% if checks %}
+    {% set failed = checks | selectattr('state', 'in', ['fail', 'warn']) | list %}
+    <section class="recon" aria-label="Checks">
+      <h2>Checks <span>{{ (checks | selectattr('state', 'equalto', 'pass') | list | length) }} passed{% if failed %}, {{ failed | length }} need{{ 's' if failed | length == 1 }} attention{% endif %}</span></h2>
+      {% for c in checks %}
+        <div class="check {{ c.state }}">
+          <span class="icon" aria-hidden="true">{% if c.state == 'pass' %}<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 5.2 4 7.5 8.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>{% elif c.state == 'fail' %}<svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 1l6 6M7 1 1 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>{% elif c.state == 'warn' %}!{% else %}–{% endif %}</span>
+          <div><span class="label">{{ c.label }}</span><span class="detail">{{ c.detail }}</span></div>
+        </div>
+      {% endfor %}
+    </section>
     {% endif %}
 
-    <div class="panel box">
-      <h3>Extracted data</h3>
-      <div class="grid">
-        {% for f in fields %}
-        <div>
-          <label for="{{ f }}">{{ f.replace('_', ' ') }}</label>
-          {% set v = data[f] %}
-          {% if f == 'document_type' %}
-            <select id="{{ f }}" name="{{ f }}" {{ 'disabled' if not editable }}>
-              {% for t in ['invoice', 'receipt', 'credit_note', 'other'] %}<option {{ 'selected' if v == t }}>{{ t }}</option>{% endfor %}
-            </select>
-          {% else %}
-            <input id="{{ f }}" name="{{ f }}" value="{{ '' if v is none else v }}" class="{{ 'flag' if f in issue_fields }}" {{ 'readonly' if not editable }}>
-          {% endif %}
-        </div>
+    <section class="block">
+      <h2>Details</h2>
+      <div class="fields">
+        {% for f in fields %}{% set v = data[f] %}
+          <label class="{{ 'wide' if f in ['supplier_name', 'customer_name'] }}">{{ f.replace('_', ' ') | capitalize | replace('Trn', 'TRN') | replace('Vat', 'VAT') }}
+            {% if f == 'document_type' %}
+              <select name="{{ f }}" {{ 'disabled' if not editable }}>{% for t in ['invoice', 'receipt', 'credit_note', 'other'] %}<option value="{{ t }}" {{ 'selected' if v == t }}>{{ t.replace('_', ' ') | capitalize }}</option>{% endfor %}</select>
+            {% else %}
+              <input name="{{ f }}" value="{{ '' if v is none else v }}" class="{{ 'flag' if f in issue_fields }}" {{ 'readonly' if not editable }}>
+            {% endif %}
+          </label>
         {% endfor %}
       </div>
-    </div>
+    </section>
 
-    <div class="panel box">
-      <h3>Line items</h3>
+    <section class="block">
+      <h2>Line items</h2>
       <table class="items">
-        <tr><th>Description</th><th style="width:70px">Qty</th><th style="width:100px">Unit price</th><th style="width:100px">Amount</th></tr>
+        <thead><tr><th>Description</th><th style="width: 70px">Qty</th><th style="width: 110px">Unit price</th><th style="width: 110px">Amount</th></tr></thead>
+        <tbody>
         {% set rows = data.line_items | list %}
         {% for n in range(rows | length + (2 if editable else 0)) %}{% set it = rows[n] if n < rows | length else none %}
-        <tr>
-          <td><input name="items-{{ n }}-description" value="{{ it.description if it else '' }}" class="{{ 'flag' if ('line_items' in issue_fields) and it }}" {{ 'readonly' if not editable }}></td>
-          <td><input name="items-{{ n }}-quantity" value="{{ '%g' % it.quantity if it else '' }}" {{ 'readonly' if not editable }}></td>
-          <td><input name="items-{{ n }}-unit_price" value="{{ '%.2f' % it.unit_price if it else '' }}" {{ 'readonly' if not editable }}></td>
-          <td><input name="items-{{ n }}-amount" value="{{ '%.2f' % it.amount if it else '' }}" {{ 'readonly' if not editable }}></td>
-        </tr>
+          <tr>
+            <td><input name="items-{{ n }}-description" value="{{ it.description if it else '' }}" class="{{ 'flag' if ('line_items' in issue_fields) and it }}" {{ 'readonly' if not editable }} {% if not it %}placeholder="Add a line"{% endif %}></td>
+            <td><input class="r" name="items-{{ n }}-quantity" value="{{ '%g' % it.quantity if it else '' }}" {{ 'readonly' if not editable }}></td>
+            <td><input class="r" name="items-{{ n }}-unit_price" value="{{ '%.2f' % it.unit_price if it else '' }}" {{ 'readonly' if not editable }}></td>
+            <td><input class="r" name="items-{{ n }}-amount" value="{{ '%.2f' % it.amount if it else '' }}" {{ 'readonly' if not editable }}></td>
+          </tr>
         {% endfor %}
+        </tbody>
       </table>
-    </div>
+    </section>
+
+    {% if doc.corrections %}
+    <section class="block">
+      <h2>Reviewer corrections</h2>
+      <div class="corrections">{% for c in doc.corrections %}<div>{{ c.field.replace('_', ' ') | capitalize }}: <del>{{ c.before if c.before is not none else 'empty' }}</del> {{ c.after }}</div>{% endfor %}</div>
+    </section>
+    {% endif %}
 
     {% if editable %}
     <div class="actions">
-      <button class="primary">Approve{{ ' with my corrections' if doc.status == 'needs_review' }}</button>
-      <button class="danger" formaction="/ui/documents/{{ doc.id }}/reject" name="reason" value="Rejected in review">Reject</button>
-      <button formaction="/ui/documents/{{ doc.id }}/reprocess">Re-run extraction</button>
+      <button class="primary">{{ 'Approve with my changes' if doc.status == 'needs_review' else 'Approve' }}</button>
+      <button class="reject" formaction="/ui/documents/{{ doc.id }}/reject" formnovalidate name="reason" value="Rejected in review">Reject</button>
+      <button formaction="/ui/documents/{{ doc.id }}/reprocess" formnovalidate>Read again</button>
+      <span class="hint">Approving exports it to your connected systems.</span>
     </div>
     {% endif %}
 
-    {% if doc.corrections %}
-    <div class="panel box">
-      <h3>Reviewer corrections</h3>
-      {% for c in doc.corrections %}<div><b>{{ c.field }}</b>: <span class="muted">{{ c.before }}</span> → {{ c.after }}</div>{% endfor %}
-    </div>
-    {% endif %}
-
-    <div class="panel box meta">
-      <span>Extractor: {{ doc.extractor or '—' }}</span>
-      <span>Input: {{ doc.input_mode or '—' }} ({{ doc.text_source or '—' }})</span>
-      <span>Attempts: {{ doc.attempts }}{{ ' (self-corrected)' if doc.attempts > 1 }}</span>
-      <span>Tokens: {{ doc.prompt_tokens }} in / {{ doc.completion_tokens }} out</span>
-      <span>Time: {{ doc.processing_ms or '—' }} ms</span>
-      <span>Export: {{ 'done' if doc.exported else (doc.export_error or 'pending approval') }}</span>
+    <div class="facts">
+      <span>Read with {{ doc.extractor or 'nothing yet' }}{% if doc.input_mode %} from {{ 'the page image' if doc.input_mode == 'vision' else ('OCR text' if doc.text_source == 'ocr' else 'the PDF text') }}{% endif %}</span>
+      {% if doc.attempts > 1 %}<span>Read twice after a failed check</span>{% endif %}
+      {% if doc.prompt_tokens %}<span>{{ '{:,}'.format(doc.prompt_tokens + doc.completion_tokens) }} tokens</span>{% endif %}
+      {% if doc.processing_ms %}<span>{{ '%.1f' % (doc.processing_ms / 1000) }} s</span>{% endif %}
+      <span>{{ 'Exported' if doc.exported else (('Export failed: ' ~ doc.export_error) if doc.export_error else 'Not exported yet') }}</span>
     </div>
   </form>
 </div>

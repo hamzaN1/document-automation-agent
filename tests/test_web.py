@@ -81,3 +81,13 @@ def test_review_screen_edit_and_approve(settings, pdf_bytes):
 def test_health(client):
     body = client.get("/health").json()
     assert body["status"] == "ok" and body["vendors"] > 0 and body["exporters"] == ["csv"]
+
+
+def test_review_screen_shows_passed_checks_with_arithmetic(settings, pdf_bytes):
+    c = _client_with(settings, invoice(total=1100.0), invoice(total=1100.0))
+    c.post("/ui/upload", auth=AUTH, files=[("files", ("a.pdf", pdf_bytes))])
+    page = c.get("/ui/documents/1", auth=AUTH).text
+    assert "2 lines = 1,000.00, subtotal 1,000.00" in page  # passed check, with numbers
+    assert "5% of 1,000.00 = 50.00" in page
+    assert "but total is 1100.00" in page  # the failed one, with the reason
+    assert "8 passed, 1 needs attention" in page
